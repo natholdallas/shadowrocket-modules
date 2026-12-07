@@ -1,0 +1,66 @@
+#!name=哔哩哔哩去广告（自定义版）
+#!desc=仅去右上角「游戏中心」+ 推荐流直播/推广卡片；底部导航栏保持原样
+#!icon=https://raw.githubusercontent.com/deezertidal/private/main/icons/biliad.png
+#!author=本地自定义
+#
+# 本版规则（按你的要求）：
+#   · 底部导航栏 [首页/频道/关注/会员购/我的] —— 完全不改动
+#   · 右上角只去掉「游戏中心」，「消息(私信)」保留
+#   · 推荐流（含竖屏短视频）过滤掉：直播卡片、带火箭图标的创作推广、商业广告卡
+#   · 其余去广告照旧（开屏、搜索页、播放器、直播间、动态、相关推荐）
+#
+# 不要给本文件加 #!url= 行，否则会被当远程模块自动覆盖。
+
+[MITM]
+hostname = %APPEND% app.bilibili.com, api.bilibili.com, api.live.bilibili.com, api.vc.bilibili.com, manga.bilibili.com, grpc.biliapi.net, api.biliapi.net, app.biliapi.net, -broadcast.chat.bilibili.com, -cdn.biliapi.net, -tracker.biliapi.net
+
+[URL Rewrite]
+# 屏蔽 IP 请求
+^https?://app.bilibili.com/x/resource/ip - reject
+# 屏蔽搜索 Default（gRPC）
+^https?://app.bilibili.com/bilibili.app.interface.v1.Search/Default - reject
+# 应用开屏去广告
+^https?://app.bilibili.com/x/v2/splash/show - reject-dict
+# 搜索默认词
+^https?://app.bilibili.com/x/v2/search/defaultwords - reject-dict
+# 会员购素材上报
+^https?://api.bilibili.com/x/vip/ads/material/report - reject-dict
+# 播放器小卡片广告
+^https?://api.bilibili.com/pgc/season/player/cards - reject-dict
+# 搜索页「大家都在搜」
+^https?://api.vc.bilibili.com/search_svr/v\d/Search/recommend_words - reject
+# 动态中的话题
+^https?://api.vc.bilibili.com/topic_svr/v1/topic_svr - reject-dict
+# 播放页相关推荐（可能误伤正规推荐，介意就注释掉）
+^https?://api.bilibili.com/pgc/season/app/related/recommend? - reject-dict
+# 漫画闪屏
+^https?://manga.bilibili.com/twirp/comic.v\d.Comic/(Flash|ListFlash) - reject-dict
+
+[Script]
+# ── 1. 标签页（只删右上角游戏中心，底部栏不碰）+ 推荐流（删直播/推广）──────
+# 自写脚本，逻辑见 https://gist.github.com/natholdallas/57c101fd5937836ace6ad9aa3098a851
+bili_custom = type=http-response,pattern=^https?://app\.bilibili\.com/x/(resource/show/tab|v2/feed/index),requires-body=1,max-size=0,script-path=https://gist.githubusercontent.com/natholdallas/57c101fd5937836ace6ad9aa3098a851/raw/bili.js
+
+# ── 2. 首页右上「活动」位 ───────────────────────────────────────────────────
+# 只清空活动图标，保留服务端结构，避免整块顶栏渲染异常。
+bili_activity = type=http-response,pattern=^https?://app\.bilibili\.com/x/resource/top/activity,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/xuandrew/Quantumult-X/master/Script/bilibili_json.js
+
+# ── 3. 开屏广告预加载 ──────────────────────────────────────────────────────
+bili_splash = type=http-response,pattern=^https://app\.bilibili\.com/x/v2/splash/list,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/app2smile/rules/master/js/bilibili-json.js
+
+# ── 4. 统一设置皮肤 ────────────────────────────────────────────────────────
+bili_skin = type=http-response,pattern=^https?://app\.bilibili\.com/x/resource/show/skin\?,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/xuandrew/Quantumult-X/master/Script/bilibili_json.js
+
+# ── 5. 热搜发现 ────────────────────────────────────────────────────────────
+bili_search = type=http-response,pattern=^https://app\.bilibili\.com/x/v2/search/square,requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/xuandrew/Quantumult-X/master/Script/bilibili_json.js
+
+# ── 6. 观影页 / 追番页去广告 ───────────────────────────────────────────────
+# cinema/tab 必须带 ?：脚本里该分支正则写死了 "cinema/tab?"。
+bili_pgc = type=http-response,pattern=^https?://api\.(bilibili|biliapi)\.(com|net)/pgc/page/(cinema/tab\?|bangumi),requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/xuandrew/Quantumult-X/master/Script/bilibili_json.js
+
+# ── 7. 直播间去广告（顶部轮播、商品浮窗）──────────────────────────────────
+bili_live = type=http-response,pattern=^https?://api\.live\.bilibili\.com/xlive/(app-room/v1/index/getInfoByRoom|app-interface/v2/index/feed),requires-body=1,max-size=0,script-path=https://raw.githubusercontent.com/xuandrew/Quantumult-X/master/Script/bilibili_json.js
+
+# ── 8. 播放页 / 动态页 proto 去广告 ────────────────────────────────────────
+# 只匹配脚本真正实现的 viewunite 与 DynAll（view.v1 / PlayURL 无分支，命中会丢 body）。
+bili_proto = type=http-response,pattern=^https://(app\.bilibili\.com|grpc\.biliapi\.net)/bilibili\.app\.(viewunite\.v1\.View/View|dynamic\.v2\.Dynamic/DynAll)$,requires-body=1,binary-body-mode=1,script-path=https://raw.githubusercontent.com/app2smile/rules/master/js/bilibili-proto.js

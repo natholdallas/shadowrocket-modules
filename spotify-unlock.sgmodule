@@ -1,0 +1,18 @@
+#!name=Spotify 解锁 & 去广告
+#!desc=解锁部分 Premium 权益：去除播放广告、恢复歌手/专辑列表、去除随机播放；音质无法设为超高
+#!author=app2smile, garywah（适配）, natholdallas（整理）
+#!icon=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Spotify.png
+#!homepage=https://github.com/natholdallas/shadowrocket-modules
+# 使用建议：先登录 Spotify，再启用模块；完全退出并重启 App 后生效。
+# 不要给本文件加 #!url= 行。
+
+[Header Rewrite]
+# 去掉 If-None-Match，避免服务端返回 304 导致改写不生效
+http-request ^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/user-customization-service\/v1\/customize$ header-del if-none-match
+
+[MITM]
+hostname = %APPEND% spclient.wg.spotify.com, *spclient.spotify.com
+
+[Script]
+spotify-json = type=http-request,pattern=^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/(artistview\/v1\/artist|album-entity-view\/v2\/album)\/,requires-body=0,script-path=https://raw.githubusercontent.com/app2smile/rules/master/js/spotify-json.js,timeout=60
+spotify-proto = type=http-response,pattern=^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/(bootstrap\/v1\/bootstrap|user-customization-service\/v1\/customize)$,requires-body=1,binary-body-mode=1,max-size=0,script-path=https://raw.githubusercontent.com/app2smile/rules/master/js/spotify-proto.js,timeout=60
